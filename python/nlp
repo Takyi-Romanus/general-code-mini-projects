@@ -525,3 +525,125 @@ suggestions = autocomplete(prompt,max_length=8,num_return_sequences=5)
 
 for suggestion in suggestions:
     print(suggestion['generated_text'])
+
+
+What is sentiment analysis?
+Sentiment analysis is the process of understanding the opinion of an author about  asubject.
+
+What goes into a sentiment analysis system?
+First element:Opinion/emotion
+    Opinion(polarity):pos,neutral,neg
+    Emotion: joy,anger,disgust etc
+
+Second element:subject
+    Subject of discussion:What is being talked about?
+    The camera on this phone is great but its batterylife is rather disappointing.
+
+Third element:opinion holder
+    Opinion holder(entity):By whom?
+
+Why sentiment analysis?
+Social media monitoring
+    Not only what people are talking about but HOW they are talking about it
+    Sentiment can be found also in forums,blogs,news
+Brand monitoring
+Customer service
+Product analytics
+Market research and analysis
+
+Let's look at movie reviews!
+data.head()
+
+How many positive and negative reviews?
+data.label.value_counts()
+
+Percentage of positive and negative reviews
+data.label.value_counts() / len(data)
+
+How long is the longest review? 
+length_reviews = data.review.str.len()
+type(length_reviews)
+pandas.core.series.Series
+
+# Finding the review with max length
+max(length_reviews)
+
+How long is the shortest review?
+length_reviews = data.review.str.len() 
+
+# Finding the review with min length
+min(length_reviews)
+
+Sentiment analysis types and approaches
+
+Levels of granularity
+1.Document level
+2.Sentence level
+3.Aspect level
+The camera in this phone is pretty good but the battery life is disappointing
+
+Type of sentiment analysis algorithms
+1. Rule/lexicon-based
+nice:+2,good:+1,terrible:-3...
+Todaywasagoodday.
+
+2. Automatic/Machine learning
+    What is the valence of a sentence?
+        text = "Today was a good day."
+        from textblob import TextBlob
+        my_valence = TextBlob(text)
+        my_valence.sentiment
+
+Automated or rule-based?
+Automated/Machine learning
+Rely on having labelled historical data
+Might take a while to train Latest machine learning models 
+can be quite powerful
+
+Rule/lexicon-based
+Rely on manually created valence scores
+Different words might have different polarity in different contexts
+Can be quite fast
+
+WORD CLOUDS
+How do word clouds work?
+The more frequent a word is,the BIGGER and bolder it will appear on the word cloud.
+
+Why word clouds?
+Pros
+    Can reveal the essential
+    Provide an overall sense of the text
+    Easy to grasp and engaging
+Cons
+    Sometimes confusing and uninformative
+    With larger text,require more work
+
+Let'sbuildawordcloudinPython!
+from wordcloud import WordCloud
+import matplotlib.pyplot as plt
+two_cities = "It was the best of times, it was the worst of times,
+              it was the age of wisdom, it was the age of foolishness,         
+              it was the epoch of belief, it was the epoch of incredulity,         
+              it was the season of Light, it was the season of Darkness,        
+              it was the spring of hope, it was the winter of despair,        
+              we had everything before us, we had nothing before us,        
+              we were all going direct to Heaven, we were all going      
+              direct the other way – in short, the period was so far     
+              like the present period, that some of its noisiest     
+              authorities insisted on its being received, for good   
+              or for evil, in the superlative degree of comparison only."
+
+Define the Word Cloud object
+cloud_two_cities = WordCloud().generate(two_cities)
+
+# To see all arguments of the function?
+WordCloud   Background 
+            color 
+            Size and font of the words,
+            scaling Stopwords
+# How does cloud_two_cities look like? 
+cloud_two_cities<wordcloud.wordcloud.WordCloud at 0x2585f286d68>
+
+Dislayingthewordcloud!
+plt.imshow(cloud_two_cities, interpolation='bilinear')
+plt.axis('off')plt.show()
