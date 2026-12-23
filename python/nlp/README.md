@@ -1,0 +1,451 @@
+# Natural Language Processing with Python
+
+These notes collect the NLP concepts and examples from class in one place. Each
+example names its inputs and setup so it can be run outside a course notebook.
+The core examples are also in [`../nlp.py`](../nlp.py).
+
+## 1. Set up and run the core examples
+
+Use Python 3.10 or newer. From the repository root, create an environment and
+install the packages used by the runnable script:
+
+```bash
+python -m venv .venv
+```
+
+Activate it with `source .venv/bin/activate` on macOS/Linux, or
+`.venv\Scripts\activate` on Windows. Then install and run:
+
+```bash
+python -m pip install -r python/nlp/requirements.txt
+python python/nlp.py
+```
+
+To also display the charts:
+
+```bash
+python python/nlp.py --plot
+```
+
+The script uses a small list of example phone reviews. It does not need a
+course notebook, a hidden variable, a downloaded dataset, or a model account.
+The optional model examples later in these notes have separate, larger
+dependencies and may download model files the first time they run.
+
+## 2. Text preprocessing
+
+Preprocessing transforms raw text into a consistent form before analysis.
+Common operations include lowercasing, tokenization, punctuation handling,
+stopword filtering, stemming, and lemmatization. The right choices depend on
+the task: for example, removing `not` can reverse the meaning of a sentiment
+review.
+
+The runnable script's `preprocess_text` lowercases text, replaces punctuation
+with spaces, and optionally removes scikit-learn's English stopword list. It
+raises a `TypeError` for non-string input rather than silently hiding bad data.
+
+### Tokenization with NLTK
+
+Tokenization splits text into sentences or words. NLTK's tokenizer data must be
+downloaded once for the environment. Newer NLTK releases may require
+`punkt_tab` in addition to `punkt`.
+
+```python
+import nltk
+from nltk.tokenize import sent_tokenize, word_tokenize
+
+for resource in ("punkt", "punkt_tab"):
+    nltk.download(resource, quiet=True)
+
+text = "NLP is useful. It helps computers work with language."
+sentences = sent_tokenize(text)
+words = word_tokenize(text)
+print(sentences)
+print(words)
+```
+
+To remove stopwords with NLTK, download its English word list as well:
+
+```python
+nltk.download("stopwords", quiet=True)
+from nltk.corpus import stopwords
+
+english_stopwords = set(stopwords.words("english"))
+content_words = [word.lower() for word in words
+                 if word.isalpha() and word.lower() not in english_stopwords]
+print(content_words)
+```
+
+Stopwords are common words such as `the` and `is`. Removing them can help with
+some frequency analyses, but should not be done automatically: words such as
+`not` and `never` are important to sentiment and meaning.
+
+### Stemming and lemmatization
+
+Stemming heuristically strips word endings and can produce a fragment.
+Lemmatization uses a vocabulary and grammatical information to return a
+dictionary form. NLTK's WordNet lemmatizer defaults to treating tokens as
+nouns; provide a part of speech when it matters.
+
+```python
+import nltk
+from nltk.stem import PorterStemmer, WordNetLemmatizer
+
+for resource in ("wordnet", "omw-1.4"):
+    nltk.download(resource, quiet=True)
+
+stemmer = PorterStemmer()
+lemmatizer = WordNetLemmatizer()
+print(stemmer.stem("studies"))                   # heuristic stem
+print(lemmatizer.lemmatize("studies"))            # noun form
+print(lemmatizer.lemmatize("running", pos="v"))   # verb form
+```
+
+## 3. Bag of words and term frequency
+
+Bag of words (BoW) represents each document by the number of times each
+vocabulary term occurs. It is simple and useful for counting, but does not
+preserve word order or understand synonyms. `CountVectorizer` learns its
+vocabulary from the documents passed to `fit_transform`.
+
+```python
+from sklearn.feature_extraction.text import CountVectorizer
+
+reviews = [
+    "The product is fantastic. It works well.",
+    "I disliked the product; it broke after one use.",
+    "The product was okay, but not the best.",
+]
+vectorizer = CountVectorizer()
+counts = vectorizer.fit_transform(reviews)
+print(vectorizer.get_feature_names_out())
+print(counts.toarray())  # rows are reviews; columns match the vocabulary
+```
+
+The input documents, vectorizer, and output matrix must stay paired: fit a
+vectorizer on the documents you intend to count, then use that same fitted
+vectorizer's feature names to interpret the matrix. The runnable script keeps
+these together and prints a labeled table.
+
+To compare common terms with and without stopwords, fit a separate vectorizer
+to each version of the documents. Do not reuse feature names from a vectorizer
+that was fitted to different text:
+
+```python
+from sklearn.feature_extraction.text import CountVectorizer
+
+with_stopwords = CountVectorizer().fit_transform(reviews)
+without_stopwords_vectorizer = CountVectorizer(stop_words="english")
+without_stopwords = without_stopwords_vectorizer.fit_transform(reviews)
+print(without_stopwords_vectorizer.get_feature_names_out())
+```
+
+## 4. TF-IDF
+
+Term frequency-inverse document frequency (TF-IDF) increases a term's score
+when it is frequent in one document and decreases it when it appears in many
+documents. A common smoothed form is
+`TF(term, document) * (log((1 + number_of_documents) / (1 + documents_with_term)) + 1)`.
+Scikit-learn also normalizes each document vector by default.
+
+```python
+from sklearn.feature_extraction.text import TfidfVectorizer
+
+tfidf_vectorizer = TfidfVectorizer()
+tfidf_matrix = tfidf_vectorizer.fit_transform(reviews)
+print(tfidf_vectorizer.get_feature_names_out())
+print(tfidf_matrix.toarray().round(2))
+```
+
+BoW and TF-IDF are numeric representations, not language-understanding models.
+They do not inherently know that `film` and `movie` are related.
+
+## 5. Word embeddings
+
+An embedding maps a token to a dense numeric vector. Word2Vec learns vectors
+from local context; GloVe learns from global co-occurrence statistics. With
+static embeddings such as GloVe, a word gets the same vector in every sentence,
+so different senses of a word are not distinguished. Contextual transformer
+representations address this limitation.
+
+The following optional example downloads a pretrained GloVe model through
+Gensim. It requires internet access and a substantial model download:
+
+```bash
+python -m pip install gensim
+```
+
+```python
+import gensim.downloader as api
+
+vectors = api.load("glove-wiki-gigaword-50")
+print(vectors["movie"])                          # 50 numeric values
+print(vectors.similarity("film", "movie"))        # cosine similarity
+print(vectors.most_similar("movie", topn=3))
+```
+
+A two-dimensional PCA chart is only a projection for visualization; distances
+and clusters in two dimensions may not faithfully represent the original
+embedding space.
+
+## 6. Sentiment analysis and review data
+
+Sentiment analysis predicts an opinion or emotion expressed in text. A useful
+description of a sentiment target includes:
+
+- **Opinion/polarity:** positive, negative, or neutral; a task may instead
+  predict emotions such as joy or anger.
+- **Subject/aspect:** what the opinion is about. One review can praise a camera
+  while criticizing battery life.
+- **Opinion holder:** who expressed the opinion.
+
+Applications include product analytics, customer support, market research, and
+social-media monitoring. A review can have different sentiment toward
+different aspects, so one label for the entire document may lose detail.
+
+Some class exercises use a preloaded variable named `data`. That variable is
+not defined unless the dataset is loaded first. This small replacement example
+is self-contained:
+
+```python
+import pandas as pd
+
+data = pd.DataFrame(
+    {
+        "review": [
+            "The camera is great, but the battery is disappointing.",
+            "Excellent service and a comfortable room.",
+            "The screen stopped working after one day.",
+        ],
+        "label": ["mixed", "positive", "negative"],
+    }
+)
+
+print(data.head())
+print(data["label"].value_counts())
+print((data["label"].value_counts(normalize=True) * 100).round(1))
+data["review_length"] = data["review"].str.len()
+print(data["review_length"].agg(["min", "max"]))
+print(data.loc[data["review_length"].idxmax(), "review"])
+```
+
+These are toy examples for practicing data inspection, not evidence that a
+sentiment model is accurate. For model evaluation, use held-out data that was
+not used for training or tuning; report suitable metrics and check class
+balance. Accuracy on a handful of hand-written examples is not a reliable
+estimate of performance.
+
+Two broad approaches are:
+
+- **Lexicon/rule-based:** assign sentiment scores to words or patterns. This
+  can be quick and interpretable, but context, negation, sarcasm, and domain
+  vocabulary can mislead it.
+- **Machine learning:** learn patterns from labeled examples or a pretrained
+  model. This can model more context, but depends on the task, data quality,
+  domain, and evaluation.
+
+TextBlob offers a simple lexicon-style polarity example. Install it separately
+with `python -m pip install textblob`:
+
+```python
+from textblob import TextBlob
+
+text = "Today was a good day."
+print(TextBlob(text).sentiment)
+```
+
+Polarity scores are not universal ground truth; inspect what the library's
+score means before using it as a decision.
+
+## 7. Optional transformer pipelines
+
+Hugging Face pipelines provide a concise interface to pretrained models.
+Install the optional packages with `python -m pip install transformers torch`.
+Model weights are downloaded the first time a pipeline is created, so use one
+example at a time and allow for memory, network, and model-license constraints.
+These examples are separate on purpose: constructing each pipeline may load a
+large model.
+
+### Sentiment and zero-shot classification
+
+```python
+from transformers import pipeline
+
+sentiment = pipeline(
+    "sentiment-analysis",
+    model="distilbert/distilbert-base-uncased-finetuned-sst-2-english",
+)
+print(sentiment("I really liked the movie!"))
+print(sentiment(["Great service.", "The delivery was late."]))
+
+zero_shot = pipeline("zero-shot-classification", model="facebook/bart-large-mnli")
+print(zero_shot(
+    "The national football team won the cup.",
+    candidate_labels=["sports", "technology", "health"],
+))
+```
+
+Zero-shot classification compares the input to candidate labels; it is not
+training a new classifier on those labels. The output is a ranking, not a
+guarantee that the labels or scores are correct.
+
+### Natural-language inference and question similarity
+
+QNLI asks whether a passage contains information that answers a question.
+Question-pair classification (QQP) predicts whether two questions are
+duplicates or paraphrases. Pass both texts to the text-classification pipeline:
+
+```python
+from transformers import pipeline
+
+qnli = pipeline("text-classification", model="cross-encoder/qnli-electra-base")
+passage = "Penguins are found primarily in the Southern Hemisphere."
+question = "Where do penguins live?"
+print(qnli({"text": question, "text_pair": passage}))
+
+qqp = pipeline("text-classification", model="textattack/bert-base-uncased-QQP")
+print(qqp({
+    "text": "How can I learn Python?",
+    "text_pair": "What is the best way to study Python?",
+}))
+```
+
+The exact label names and their meanings depend on the selected model. Check
+the model card and its label configuration rather than assuming `LABEL_0`
+means a particular class.
+
+### Grammatical acceptability
+
+CoLA models predict whether a sentence is linguistically acceptable according
+to their training labels; this is not a complete grammar checker.
+
+```python
+from transformers import pipeline
+
+cola = pipeline(
+    "text-classification",
+    model="textattack/distilbert-base-uncased-CoLA",
+)
+print(cola("The cat sat on the mat."))
+print(cola("The cat on sat mat the."))
+```
+
+### Token classification: named entities and part of speech
+
+Text classification assigns labels to a full input. Token classification
+assigns labels to spans or tokens, for example named entities (NER) or parts
+of speech (POS). Grouping adjacent token predictions makes entity spans easier
+to read.
+
+```python
+from transformers import pipeline
+
+ner = pipeline(
+    "token-classification",
+    model="dslim/bert-base-NER",
+    aggregation_strategy="simple",
+)
+headline = "Apple plans to open an office in San Francisco next year."
+for entity in ner(headline):
+    print(entity["entity_group"], entity["word"])
+
+pos = pipeline(
+    "token-classification",
+    model="vblagoje/bert-english-uncased-finetuned-pos",
+    aggregation_strategy="simple",
+)
+print(pos("The quick fox jumps over the dog."))
+```
+
+### Question answering and text generation
+
+Extractive question answering selects an answer span from the provided context.
+Text generation can produce a paraphrased or summarized answer, but may add
+unsupported information; verify generated claims against the source.
+
+```python
+from transformers import pipeline
+
+context = (
+    "This phone has a 6.5-inch OLED display, 128GB of storage, and 5G. "
+    "Its battery lasts up to 24 hours."
+)
+qa = pipeline(
+    "question-answering",
+    model="distilbert/distilbert-base-cased-distilled-squad",
+)
+print(qa(question="How large is the display?", context=context))
+
+generator = pipeline("text2text-generation", model="google/flan-t5-small")
+prompt = f"Answer using only the context. Context: {context} Question: How large is the display?"
+print(generator(prompt, max_new_tokens=40))
+```
+
+### Summarization, translation, and next-token generation
+
+```python
+from transformers import pipeline
+
+article = (
+    "A research team completed a field study. The results will be reviewed "
+    "before the team publishes its findings."
+)
+summarizer = pipeline("summarization", model="sshleifer/distilbart-cnn-12-6")
+print(summarizer(article, max_new_tokens=50, min_new_tokens=10))
+
+translator = pipeline("translation_en_to_fr", model="Helsinki-NLP/opus-mt-en-fr")
+print(translator("The hotel was clean and the staff were friendly."))
+
+generator = pipeline("text-generation", model="distilgpt2")
+print(generator(
+    "Books can help us learn because",
+    max_new_tokens=30,
+    num_return_sequences=2,
+))
+```
+
+Generation is probabilistic: outputs can vary, continue beyond the intended
+point, or contain errors. Summarization can omit important qualifications.
+
+## 8. Word clouds
+
+A word cloud draws frequent terms larger than less frequent terms. It can give
+a quick visual overview but hides counts, phrase context, and comparisons;
+always pair it with more precise analysis.
+
+Install the optional library with `python -m pip install wordcloud`:
+
+```python
+import matplotlib.pyplot as plt
+from wordcloud import WordCloud
+
+two_cities_excerpt = """
+It was the best of times, it was the worst of times,
+it was the age of wisdom, it was the age of foolishness,
+it was the epoch of belief, it was the epoch of incredulity.
+"""
+cloud = WordCloud(
+    width=800,
+    height=400,
+    background_color="white",
+    stopwords={"it", "was", "of", "the"},
+).generate(two_cities_excerpt)
+
+plt.imshow(cloud, interpolation="bilinear")
+plt.axis("off")
+plt.tight_layout()
+plt.show()
+```
+
+Use text you have permission to analyze and share. The stopword list is
+customizable; choose it for the task instead of removing words blindly.
+
+## 9. Quick comparison
+
+| Method | What it represents or predicts | Main limitation |
+| --- | --- | --- |
+| Bag of words | Term counts per document | Ignores word order and semantic similarity |
+| TF-IDF | Term importance within a document collection | Still does not encode meaning or context |
+| Static embeddings | Dense vector per word | Same vector for a word in different contexts |
+| Transformer pipeline | Task-specific prediction or generated text | Model/data limitations, cost, and possible errors |
+| Word cloud | Relative term frequency as a picture | Visual summary, not a quantitative evaluation |
