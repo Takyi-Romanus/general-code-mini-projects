@@ -101,6 +101,22 @@ cleaned_tokens = [
 print(cleaned_tokens[0])
 ```
 
+These string methods distinguish alphabetic tokens, alphanumeric tokens, and
+digit-only tokens. `isalpha()` and `isalnum()` exclude punctuation:
+
+```python
+tweets_list = ["Love this phone! 5 stars.", "Battery lasts 2 days."]
+tweet_tokens = [word_tokenize(tweet) for tweet in tweets_list]
+letters = [[word for word in item if word.isalpha()] for item in tweet_tokens]
+letters_and_digits = [
+    [word for word in item if word.isalnum()] for item in tweet_tokens
+]
+digits = [[word for word in item if word.isdigit()] for item in tweet_tokens]
+print("Alphabetic tokens:", letters[-1])
+print("Alphanumeric tokens:", letters_and_digits[-1])
+print("Digit tokens:", digits[-1])
+```
+
 Regular expressions are useful when a pattern is more specific. For example,
 match a hashtag followed by one or more English letters:
 
@@ -147,6 +163,85 @@ print(dutch_stemmer.stem("beginnen"))
 sentence = "Today is a wonderful day!"
 tokens = word_tokenize(sentence)
 print([stemmer.stem(token) for token in tokens])
+```
+
+To compare runtimes, time both operations on the same tokens. Runtime depends
+on the text, machine, and library versions, so one measurement is only a
+rough example:
+
+```python
+import time
+
+text = "Today is a wonderful day!"
+tokens = word_tokenize(text)
+
+start_time = time.perf_counter()
+stemmed_tokens = [stemmer.stem(token) for token in tokens]
+print("Stemming seconds:", time.perf_counter() - start_time)
+
+start_time = time.perf_counter()
+lemmatized_tokens = [lemmatizer.lemmatize(token) for token in tokens]
+print("Lemmatizing seconds:", time.perf_counter() - start_time)
+print("Stemmed:", stemmed_tokens)
+print("Lemmatized:", lemmatized_tokens)
+```
+
+For English text, tokenize each tweet and stem each token independently:
+
+```python
+tweets = ["The phones are lasting longer.", "I loved the camera."]
+tweet_tokens = [word_tokenize(tweet) for tweet in tweets]
+stemmed_tweets = [
+    [stemmer.stem(word) for word in tweet]
+    for tweet in tweet_tokens
+]
+print(stemmed_tweets[0])
+```
+
+### Detecting language and stemming Spanish text
+
+Language detection is probabilistic and can be unreliable for very short text.
+Install the optional package with `python -m pip install langdetect`, then
+detect the most likely language for each non-empty review:
+
+```python
+import pandas as pd
+from langdetect import detect_langs
+
+non_english_reviews = pd.DataFrame(
+    {
+        "review": [
+            "La cámara toma fotografías excelentes y la batería dura mucho.",
+            "El servicio fue amable y la habitación estaba limpia.",
+            "Le produit est très bon et fonctionne parfaitement.",
+        ]
+    }
+)
+non_english_reviews["language"] = non_english_reviews["review"].map(
+    lambda review: detect_langs(review)[0].lang
+)
+spanish_reviews = non_english_reviews[
+    non_english_reviews["language"] == "es"
+]
+print(spanish_reviews[["review", "language"]])
+```
+
+NLTK's Snowball stemmer includes Spanish. Apply it after selecting the
+Spanish reviews:
+
+```python
+from nltk.stem.snowball import SnowballStemmer
+
+spanish_stemmer = SnowballStemmer("spanish")
+spanish_tokens = [
+    word_tokenize(review)
+    for review in spanish_reviews["review"]
+]
+spanish_stems = [
+    [spanish_stemmer.stem(word) for word in review_tokens]
+    for review_tokens in spanish_tokens
+]
+print(spanish_stems[0])
 ```
 
 ## 3. Bag of words and term frequency
@@ -251,6 +346,68 @@ print(tfidf_vectorizer.get_feature_names_out())
 
 BoW and TF-IDF are numeric representations, not language-understanding models.
 They do not inherently know that `film` and `movie` are related.
+
+For example, the vectorizer can turn a small excerpt into a TF-IDF matrix.
+Each row is a document and each column is a vocabulary term:
+
+```python
+anna = [
+    "Happy families are all alike;",
+    "every unhappy family is unhappy in its own way",
+]
+anna_vectorizer = TfidfVectorizer()
+anna_matrix = anna_vectorizer.fit_transform(anna)
+print(anna_vectorizer.get_feature_names_out())
+print(anna_matrix.toarray().round(3))
+```
+
+You can also compare BoW counts and TF-IDF weights using the same documents.
+The dense arrays below are suitable only for this small example; keep matrices
+sparse for larger datasets. `get_feature_names_out()` returns the matching
+column names in current scikit-learn versions:
+
+```python
+import pandas as pd
+from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
+
+reviews = [
+    "The camera takes excellent photos.",
+    "The battery life is excellent.",
+    "The camera battery needs improvement.",
+]
+bow_vectorizer = CountVectorizer(max_features=100).fit(reviews)
+tfidf_vectorizer = TfidfVectorizer(max_features=100).fit(reviews)
+bow_matrix = bow_vectorizer.transform(reviews)
+tfidf_matrix = tfidf_vectorizer.transform(reviews)
+bow_frame = pd.DataFrame(
+    bow_matrix.toarray(), columns=bow_vectorizer.get_feature_names_out()
+)
+tfidf_frame = pd.DataFrame(
+    tfidf_matrix.toarray(), columns=tfidf_vectorizer.get_feature_names_out()
+)
+print("BoW:\n", bow_frame.head())
+print("TF-IDF:\n", tfidf_frame.head())
+```
+
+If you want unigrams and bigrams, a maximum of 100 features, and a
+letters-only token pattern, configure the vectorizer before fitting. The
+`ENGLISH_STOP_WORDS` set can be passed as `stop_words`; add domain-specific
+terms by taking its union with another set:
+
+```python
+from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
+
+token_pattern = r"(?u)\b[^\W\d_][^\W\d_]+\b"
+stop_words = ENGLISH_STOP_WORDS.union({"film", "movie"})
+tweet_vectorizer = TfidfVectorizer(
+    ngram_range=(1, 2),
+    max_features=100,
+    token_pattern=token_pattern,
+    stop_words=stop_words,
+)
+tweet_matrix = tweet_vectorizer.fit_transform(reviews)
+print(tweet_vectorizer.get_feature_names_out())
+```
 
 ## 5. Word embeddings
 
