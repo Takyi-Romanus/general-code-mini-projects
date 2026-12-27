@@ -493,6 +493,101 @@ Two broad approaches are:
   model. This can model more context, but depends on the task, data quality,
   domain, and evaluation.
 
+### Supervised sentiment classification
+
+Sentiment classification predicts a label from text. Movie and product reviews
+are often framed as **binary classification** (positive or negative); airline
+tweets may use **multiclass classification** (positive, neutral, or negative).
+Linear regression predicts a numeric value, while logistic regression models
+class probabilities and predicts labels. Its default class decision chooses
+the class with the highest estimated probability.
+
+Text must first be represented as numeric features. A scikit-learn pipeline
+keeps TF-IDF vocabulary learning inside the training process, so the test
+documents do not leak into feature construction:
+
+```python
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import make_pipeline
+
+reviews = [
+    "I love this excellent and reliable product.",
+    "Fantastic quality and easy to use.",
+    "The best purchase I have made.",
+    "Great design and it works perfectly.",
+    "Very happy with this wonderful product.",
+    "Excellent value and fast service.",
+    "The product is useful and dependable.",
+    "Five stars, I highly recommend it.",
+    "I hate this awful and unreliable product.",
+    "Terrible quality and difficult to use.",
+    "The worst purchase I have made.",
+    "Poor design and it broke immediately.",
+    "Very disappointed with this useless product.",
+    "Bad value and terrible service.",
+    "The product is frustrating and defective.",
+    "One star, I would not recommend it.",
+]
+labels = ["positive"] * 8 + ["negative"] * 8
+
+X_train, X_test, y_train, y_test = train_test_split(
+    reviews,
+    labels,
+    test_size=0.25,
+    random_state=123,
+    stratify=labels,
+)
+model = make_pipeline(
+    TfidfVectorizer(stop_words="english"),
+    LogisticRegression(C=1.0, max_iter=1000),
+)
+model.fit(X_train, y_train)
+
+y_predicted = model.predict(X_test)
+print("Training accuracy:", model.score(X_train, y_train))
+print("Test accuracy:", accuracy_score(y_test, y_predicted))
+print("Confusion matrix:\n", confusion_matrix(
+    y_test, y_predicted, labels=model.classes_
+))
+print(classification_report(y_test, y_predicted, zero_division=0))
+```
+
+Accuracy is the fraction of labels predicted correctly; training accuracy is
+not a substitute for performance on held-out data. In a confusion matrix,
+rows are true labels and columns are predicted labels. For imbalanced classes,
+also inspect per-class precision, recall, and F1 rather than relying on
+accuracy alone. A confusion matrix can be normalized by true class with
+`confusion_matrix(y_test, y_predicted, labels=model.classes_, normalize="true")`.
+
+Logistic regression regularization controls model flexibility. With the
+default L2 penalty, coefficients are shrunk toward zero; smaller `C` means
+stronger regularization, while larger `C` means weaker regularization. Tune
+`C` using training data or cross-validation, not the held-out test set.
+
+`predict()` returns class labels. `predict_proba()` returns one probability
+column per class, in the order shown by `model.classes_`:
+
+```python
+probabilities = model.predict_proba(X_test)
+print("Probability columns:", model.classes_)
+print("First review probabilities:", probabilities[0])
+
+positive_column = list(model.classes_).index("positive")
+positive_probabilities = probabilities[:, positive_column]
+print("Positive-class probabilities:", positive_probabilities)
+```
+
+For binary classification, the default decision boundary is generally 0.5
+for the positive class. Choose another threshold only when the application
+requires a particular precision/recall tradeoff, and select it using training
+or validation data. For multiclass sentiment, train with three target labels
+(`positive`, `neutral`, and `negative`); `predict_proba()` still returns one
+column for each class. Do not pass probability arrays to metrics such as
+`accuracy_score` or `confusion_matrix` that expect predicted labels.
+
 TextBlob offers a simple lexicon-style polarity example. Install it separately
 with `python -m pip install textblob`:
 
