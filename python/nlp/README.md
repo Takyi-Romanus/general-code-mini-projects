@@ -80,6 +80,39 @@ Stopwords are common words such as `the` and `is`. Removing them can help with
 some frequency analyses, but should not be done automatically: words such as
 `not` and `never` are important to sentiment and meaning.
 
+### Filtering tokens and matching patterns
+
+Python string methods can filter tokens without a regular expression:
+
+```python
+from nltk.tokenize import word_tokenize
+
+my_string = "hello42"
+print(my_string.isalpha())  # False: contains digits
+print(my_string.isdigit())  # False: contains letters
+print(my_string.isalnum())  # True: contains only letters and digits
+
+reviews = ["I loved this movie!", "Not a good film."]
+word_tokens = [word_tokenize(review) for review in reviews]
+cleaned_tokens = [
+    [word for word in tokens if word.isalpha()]
+    for tokens in word_tokens
+]
+print(cleaned_tokens[0])
+```
+
+Regular expressions are useful when a pattern is more specific. For example,
+match a hashtag followed by one or more English letters:
+
+```python
+import re
+
+text = "#Wonderfulday"
+match = re.search(r"#[A-Za-z]+", text)
+if match:
+    print(match.group())  # #Wonderfulday
+```
+
 ### Stemming and lemmatization
 
 Stemming heuristically strips word endings and can produce a fragment.
@@ -99,6 +132,21 @@ lemmatizer = WordNetLemmatizer()
 print(stemmer.stem("studies"))                   # heuristic stem
 print(lemmatizer.lemmatize("studies"))            # noun form
 print(lemmatizer.lemmatize("running", pos="v"))   # verb form
+```
+
+Stemming is generally faster, but its output may not be a valid word. A
+Snowball stemmer supports several languages; choose a language supported by
+NLTK:
+
+```python
+from nltk.stem.snowball import SnowballStemmer
+
+dutch_stemmer = SnowballStemmer("dutch")
+print(dutch_stemmer.stem("beginnen"))
+
+sentence = "Today is a wonderful day!"
+tokens = word_tokenize(sentence)
+print([stemmer.stem(token) for token in tokens])
 ```
 
 ## 3. Bag of words and term frequency
@@ -140,6 +188,34 @@ without_stopwords = without_stopwords_vectorizer.fit_transform(reviews)
 print(without_stopwords_vectorizer.get_feature_names_out())
 ```
 
+To remove domain-specific terms, combine scikit-learn's English stopwords
+with your own. The same `stop_words` and `token_pattern` options are available
+on `TfidfVectorizer`:
+
+```python
+from sklearn.feature_extraction.text import CountVectorizer, ENGLISH_STOP_WORDS
+
+custom_stopwords = ENGLISH_STOP_WORDS.union(
+    {"film", "films", "movie", "movies", "cinema", "theatre"}
+)
+vectorizer = CountVectorizer(stop_words=custom_stopwords)
+counts = vectorizer.fit_transform(reviews)
+print(vectorizer.get_feature_names_out())
+```
+
+By default, `CountVectorizer` uses the token pattern `r"(?u)\b\w\w+\b"`,
+which keeps word-character tokens of at least two characters. To keep tokens
+made of at least two letters (excluding digits and underscores), specify a
+pattern with a single capturing-free token expression:
+
+```python
+alphabetic_vectorizer = CountVectorizer(
+    token_pattern=r"(?u)\b[^\W\d_][^\W\d_]+\b"
+)
+alphabetic_counts = alphabetic_vectorizer.fit_transform(reviews)
+print(alphabetic_vectorizer.get_feature_names_out())
+```
+
 ## 4. TF-IDF
 
 Term frequency-inverse document frequency (TF-IDF) increases a term's score
@@ -155,6 +231,22 @@ tfidf_vectorizer = TfidfVectorizer()
 tfidf_matrix = tfidf_vectorizer.fit_transform(reviews)
 print(tfidf_vectorizer.get_feature_names_out())
 print(tfidf_matrix.toarray().round(2))
+```
+
+For larger corpora, limit the vocabulary or select unigrams and bigrams with
+the vectorizer's options. `min_df` and `max_df` filter terms by the fraction
+or count of documents in which they occur:
+
+```python
+tfidf_vectorizer = TfidfVectorizer(
+    max_features=100,
+    ngram_range=(1, 2),
+    stop_words="english",
+    min_df=1,
+    max_df=1.0,
+)
+tfidf_matrix = tfidf_vectorizer.fit_transform(reviews)
+print(tfidf_vectorizer.get_feature_names_out())
 ```
 
 BoW and TF-IDF are numeric representations, not language-understanding models.
@@ -417,18 +509,21 @@ Install the optional library with `python -m pip install wordcloud`:
 
 ```python
 import matplotlib.pyplot as plt
-from wordcloud import WordCloud
+from wordcloud import STOPWORDS, WordCloud
 
 two_cities_excerpt = """
 It was the best of times, it was the worst of times,
 it was the age of wisdom, it was the age of foolishness,
 it was the epoch of belief, it was the epoch of incredulity.
+I watched the movie, and the film was wonderful.
 """
+custom_stopwords = set(STOPWORDS)
+custom_stopwords.update({"movie", "movies", "film", "films", "watch", "br"})
 cloud = WordCloud(
     width=800,
     height=400,
     background_color="white",
-    stopwords={"it", "was", "of", "the"},
+    stopwords=custom_stopwords | {"it", "was", "of", "the"},
 ).generate(two_cities_excerpt)
 
 plt.imshow(cloud, interpolation="bilinear")
