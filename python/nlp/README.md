@@ -474,7 +474,9 @@ print(data.head())
 print(data["label"].value_counts())
 print((data["label"].value_counts(normalize=True) * 100).round(1))
 data["review_length"] = data["review"].str.len()
+data["n_words"] = data["review"].str.split().str.len()
 print(data["review_length"].agg(["min", "max"]))
+print(data["n_words"])
 print(data.loc[data["review_length"].idxmax(), "review"])
 ```
 
@@ -587,6 +589,73 @@ or validation data. For multiclass sentiment, train with three target labels
 (`positive`, `neutral`, and `negative`); `predict_proba()` still returns one
 column for each class. Do not pass probability arrays to metrics such as
 `accuracy_score` or `confusion_matrix` that expect predicted labels.
+
+If a dataset already contains **numeric feature columns**, separate the target
+label before splitting. This example assumes every remaining column is a
+usable numeric feature; text and categorical columns need preprocessing, and
+the target must not be included in `X`:
+
+```python
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, confusion_matrix
+from sklearn.model_selection import train_test_split
+
+y = movies["label"]
+X = movies.drop(columns=["label"])
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+numeric_model = LogisticRegression(max_iter=1000).fit(X_train, y_train)
+y_predicted = numeric_model.predict(X_test)
+print("Training accuracy:", numeric_model.score(X_train, y_train))
+print("Test accuracy:", accuracy_score(y_test, y_predicted))
+print("Row-normalized confusion matrix:\n", confusion_matrix(
+    y_test, y_predicted, labels=numeric_model.classes_, normalize="true"
+))
+```
+
+For regularization tuning, compare values of `C` with cross-validation on the
+training split. Do not select `C` based on repeated test-set comparisons:
+
+```python
+from sklearn.model_selection import GridSearchCV
+
+search = GridSearchCV(
+    LogisticRegression(max_iter=1000),
+    param_grid={"C": [0.001, 0.1, 1.0, 100.0]},
+    cv=5,
+)
+search.fit(X_train, y_train)
+print("Best C:", search.best_params_["C"])
+print("Held-out test accuracy:", search.score(X_test, y_test))
+```
+
+For a real review DataFrame with enough examples in each class, keep the
+target in its own Series and pass the text column to a vectorizer pipeline.
+Do not try to read the target (for example, `score`) from a DataFrame
+containing only TF-IDF features. This example assumes `review_data` is your
+loaded dataset:
+
+```python
+review_data = review_data.dropna(subset=["review", "label"])
+X_train, X_test, y_train, y_test = train_test_split(
+    review_data["review"],
+    review_data["label"],
+    test_size=0.2,
+    random_state=456,
+    stratify=review_data["label"],
+)
+text_model = make_pipeline(
+    TfidfVectorizer(stop_words="english", ngram_range=(1, 2)),
+    LogisticRegression(max_iter=1000),
+)
+text_model.fit(X_train, y_train)
+y_predicted = text_model.predict(X_test)
+print("Test accuracy:", accuracy_score(y_test, y_predicted))
+print("Test confusion matrix:\n", confusion_matrix(
+    y_test, y_predicted, labels=text_model.classes_
+))
+```
 
 TextBlob offers a simple lexicon-style polarity example. Install it separately
 with `python -m pip install textblob`:
@@ -786,6 +855,24 @@ plt.show()
 
 Use text you have permission to analyze and share. The stopword list is
 customizable; choose it for the task instead of removing words blindly.
+
+To visualize only positive reviews, filter by the label before joining their
+text. This assumes `data` is a review DataFrame with `review` and `label`
+columns and at least one positive review:
+
+```python
+positive_reviews = " ".join(
+    data.loc[data["label"] == "positive", "review"].dropna()
+)
+positive_cloud = WordCloud(
+    background_color="white",
+    stopwords=set(STOPWORDS),
+).generate(positive_reviews)
+
+plt.imshow(positive_cloud, interpolation="bilinear")
+plt.axis("off")
+plt.show()
+```
 
 ## 9. Quick comparison
 
