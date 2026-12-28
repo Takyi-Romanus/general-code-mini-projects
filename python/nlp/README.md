@@ -924,6 +924,36 @@ sentences = [[sentence for sentence in doc.sents] for doc in documents]
 print("Sentences per document:", [len(items) for items in sentences])
 ```
 
+You can combine sentence counts with entity and POS inspection over the same
+set of `Doc` objects. This example examines the third document's entities and
+its first ten tokens:
+
+```python
+texts = [
+    "The team arrived in London.",
+    "Maya works at a research company in Toronto.",
+    (
+        "On Tuesday, Serena Williams visited the National Museum in Paris. "
+        "She spoke about the exhibition."
+    ),
+]
+documents = list(nlp.pipe(texts))
+
+sentences = [[sentence for sentence in doc.sents] for doc in documents]
+num_sentences = [len(items) for items in sentences]
+print("Number of sentences in documents:", num_sentences)
+
+third_text_entities = [
+    (entity.text, entity.label_) for entity in documents[2].ents
+]
+print("Third text entities:", third_text_entities)
+
+third_text_10_pos = [
+    (token.text, token.pos_) for token in documents[2]
+][:10]
+print("First ten tokens of third text:", third_text_10_pos)
+```
+
 ### Lemmatization
 
 A lemma is a token's base or dictionary form. For example, `eats` and `ate`
