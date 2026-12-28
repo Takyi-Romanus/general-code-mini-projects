@@ -873,6 +873,31 @@ Later components can refer to the resulting tokens. Removing or changing
 tokens manually can invalidate the pipeline's annotations, so inspect or
 create a new processed `Doc` rather than modifying token objects in place.
 
+For a reusable `Doc`, iterate over its tokens to collect their text:
+
+```python
+text = "spaCy processes text into useful tokens."
+document = nlp(text)
+tokens = [token.text for token in document]
+print("Tokens:", tokens)
+```
+
+For several texts, `nlp.pipe()` processes the inputs as a stream and yields one
+`Doc` per input. It is generally preferable to calling `nlp()` repeatedly for
+larger collections:
+
+```python
+texts = [
+    "The first sentence contains several tokens.",
+    "This second text has two sentences. Here is the next one.",
+    "spaCy creates a Doc for each text.",
+]
+documents = list(nlp.pipe(texts))
+
+for document in documents:
+    print([token.text for token in document])
+```
+
 ### Sentence segmentation
 
 Sentence boundaries are more complex than word boundaries and are usually
@@ -885,6 +910,20 @@ for sentence in doc.sents:
     print(sentence.text)
 ```
 
+For a collection of documents, collect each document's sentence spans and
+count them. These spans refer to their original `Doc` objects:
+
+```python
+texts = [
+    "First sentence. Second sentence.",
+    "One sentence here.",
+    "This document has two sentences. This is the second.",
+]
+documents = list(nlp.pipe(texts))
+sentences = [[sentence for sentence in doc.sents] for doc in documents]
+print("Sentences per document:", [len(items) for items in sentences])
+```
+
 ### Lemmatization
 
 A lemma is a token's base or dictionary form. For example, `eats` and `ate`
@@ -893,6 +932,17 @@ have the base form `eat`. spaCy exposes lemmas through `token.lemma_`:
 ```python
 doc = nlp("We are seeing her after one year.")
 print([(token.text, token.lemma_) for token in doc])
+```
+
+Compare a document's token text to its lemmas:
+
+```python
+text = "The children were running toward the buses."
+document = nlp(text)
+tokens = [token.text for token in document]
+lemmas = [token.lemma_ for token in document]
+print("Tokens:", tokens)
+print("Lemmas:", lemmas)
 ```
 
 Lemmatization is often useful for grouping inflected forms, but it is not
