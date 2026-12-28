@@ -820,7 +820,190 @@ print(generator(
 Generation is probabilistic: outputs can vary, continue beyond the intended
 point, or contain errors. Summarization can omit important qualifications.
 
-## 8. Word clouds
+## 8. NLP fundamentals and spaCy
+
+Natural language processing (NLP) is a subfield of artificial intelligence that
+helps computers work with human language. It combines linguistic knowledge,
+statistics, machine learning, and sometimes deep learning to extract useful
+information from text. Common tasks include:
+
+- **Sentiment analysis:** identify the opinion or emotional tone of text.
+- **Named entity recognition (NER):** find real-world entities such as people,
+  organizations, locations, dates, and time expressions.
+- **Text generation:** produce text in response to a prompt or prior context.
+
+spaCy is an open-source, production-oriented Python NLP library. It provides
+tokenization, sentence segmentation, part-of-speech (POS) tagging,
+lemmatization, dependency parsing, named entity recognition, and visualization.
+
+Install spaCy and a small English trained pipeline:
+
+```bash
+python -m pip install spacy
+python -m spacy download en_core_web_sm
+```
+
+Then load the trained pipeline and apply it to text:
+
+```python
+import spacy
+
+nlp = spacy.load("en_core_web_sm")
+text = "A spaCy pipeline object is created."
+doc = nlp(text)
+print(doc)
+```
+
+Calling `nlp(text)` returns a `Doc`. A `Doc` is the container for the processed
+text and linguistic annotations. It contains `Token` objects and may contain
+`Span` objects, which represent slices of a `Doc`. Tokens can be words,
+numbers, punctuation, or whitespace.
+
+### Tokenization
+
+Tokenization is the first operation in a spaCy pipeline. It divides text into
+its smallest meaningful units:
+
+```python
+doc = nlp("Tokenization splits a sentence into its tokens.")
+print([token.text for token in doc])
+```
+
+Later components can refer to the resulting tokens. Removing or changing
+tokens manually can invalidate the pipeline's annotations, so inspect or
+create a new processed `Doc` rather than modifying token objects in place.
+
+### Sentence segmentation
+
+Sentence boundaries are more complex than word boundaries and are usually
+handled by a model component such as the dependency parser:
+
+```python
+text = "We are learning NLP. This course introduces spaCy."
+doc = nlp(text)
+for sentence in doc.sents:
+    print(sentence.text)
+```
+
+### Lemmatization
+
+A lemma is a token's base or dictionary form. For example, `eats` and `ate`
+have the base form `eat`. spaCy exposes lemmas through `token.lemma_`:
+
+```python
+doc = nlp("We are seeing her after one year.")
+print([(token.text, token.lemma_) for token in doc])
+```
+
+Lemmatization is often useful for grouping inflected forms, but it is not
+always necessary. The appropriate preprocessing depends on the model and task.
+
+### Part-of-speech tagging
+
+POS tagging classifies tokens by grammatical role and context. Common spaCy
+tags include:
+
+| Tag | Meaning | Examples |
+| --- | --- | --- |
+| `VERB` | Verb | run, eat, ate |
+| `NOUN` | Noun | man, airplane, tree |
+| `ADJ` | Adjective | big, old, incompatible |
+| `ADV` | Adverb | very, down, tomorrow |
+| `CONJ` | Conjunction | and, or, but |
+
+The same word can have different roles in different contexts. spaCy uses
+`token.pos_` for the coarse POS tag and `spacy.explain()` for a description:
+
+```python
+verb_sentence = "I watch TV."
+noun_sentence = "I left without my watch."
+
+for sentence in (verb_sentence, noun_sentence):
+    doc = nlp(sentence)
+    print([
+        (token.text, token.pos_, spacy.explain(token.pos_))
+        for token in doc
+    ])
+```
+
+`spacy.explain()` returns explanations for spaCy tags, but not every string
+or domain-specific label necessarily has an explanation.
+
+### Named entity recognition
+
+NER finds named-entity spans in text and assigns an entity label. `doc.ents`
+contains the recognized entity spans, while `token.ent_type_` is the
+entity label for an individual token.
+
+Common entity types include:
+
+| Label | Meaning |
+| --- | --- |
+| `PERSON` | Person or family name |
+| `ORG` | Company or institution |
+| `GPE` | Country, city, or political region |
+| `LOC` | Location that is not a GPE |
+| `DATE` | Absolute or relative date |
+| `TIME` | Time shorter than a day |
+
+```python
+text = "Albert Einstein was a genius."
+doc = nlp(text)
+
+print([
+    (entity.text, entity.start_char, entity.end_char, entity.label_)
+    for entity in doc.ents
+])
+print([(token.text, token.ent_type_) for token in doc])
+```
+
+Entity spans and character offsets belong to the original text. Entity labels
+depend on the trained model; a model may omit, merge, or mislabel entities.
+
+### Visualizing entities with displaCy
+
+displaCy is spaCy's visualization interface. In a notebook or browser-based
+environment, `displacy.render()` is usually more convenient than `serve()`:
+
+```python
+from spacy import displacy
+
+doc = nlp("Albert Einstein was born in Germany.")
+html = displacy.render(doc, style="ent", jupyter=True)
+```
+
+Outside a notebook, start a local visualization server with:
+
+```python
+displacy.serve(doc, style="ent")
+```
+
+Stop the server with `Ctrl+C`. Model predictions should be reviewed rather than
+treated as definitive knowledge.
+
+### spaCy pipeline components
+
+The exact components and names depend on the loaded trained pipeline. A typical
+English pipeline includes:
+
+| Container or component | Purpose |
+| --- | --- |
+| `Doc` | Stores the processed text and its annotations |
+| `Span` | Represents a slice of a `Doc` |
+| `Token` | Represents an individual token |
+| `tokenizer` | Segments text into tokens and creates the `Doc` |
+| `tagger` | Assigns POS tags |
+| `lemmatizer` | Reduces inflected forms to lemmas |
+| `parser` | Adds dependency relations and supports sentence segmentation |
+| `ner` | Finds and labels named entities |
+
+Inspect a loaded pipeline with `nlp.pipe_names`:
+
+```python
+print(nlp.pipe_names)
+```
+
+## 9. Word clouds
 
 A word cloud draws frequent terms larger than less frequent terms. It can give
 a quick visual overview but hides counts, phrase context, and comparisons;
@@ -874,7 +1057,7 @@ plt.axis("off")
 plt.show()
 ```
 
-## 9. Quick comparison
+## 10. Quick comparison
 
 | Method | What it represents or predicts | Main limitation |
 | --- | --- | --- |
@@ -882,4 +1065,5 @@ plt.show()
 | TF-IDF | Term importance within a document collection | Still does not encode meaning or context |
 | Static embeddings | Dense vector per word | Same vector for a word in different contexts |
 | Transformer pipeline | Task-specific prediction or generated text | Model/data limitations, cost, and possible errors |
+| spaCy pipeline | Tokenization and linguistic annotations | Trained-pipeline coverage and model errors |
 | Word cloud | Relative term frequency as a picture | Visual summary, not a quantitative evaluation |
