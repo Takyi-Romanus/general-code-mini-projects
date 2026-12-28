@@ -1009,6 +1009,25 @@ for sentence in (verb_sentence, noun_sentence):
 `spacy.explain()` returns explanations for spaCy tags, but not every string
 or domain-specific label necessarily has an explanation.
 
+Context can change a word's POS tag. For example, `jam` is a verb in the first
+sentence and a noun in the second:
+
+```python
+texts = [
+    "This device is used to jam the signal.",
+    "I am stuck in a traffic jam.",
+]
+documents = list(nlp.pipe(texts))
+
+for index, doc in enumerate(documents, start=1):
+    jam_tokens = [
+        (token.text, token.pos_)
+        for token in doc
+        if token.text.lower() == "jam"
+    ]
+    print(f"Sentence {index}:", jam_tokens)
+```
+
 To inspect POS tags for every token across multiple texts, process the texts
 with `nlp.pipe()` and iterate over each resulting `Doc`:
 
@@ -1073,6 +1092,30 @@ print("Text:", token.text, "| Entity type:", token.ent_type_)
 
 Entity spans and character offsets belong to the original text. Entity labels
 depend on the trained model; a model may omit, merge, or mislabel entities.
+
+### Dependency parsing
+
+The dependency parser identifies grammatical relationships between tokens.
+`token.dep_` gives a dependency label, and `spacy.explain()` provides a short
+description when one is available:
+
+```python
+texts = [
+    "The curious cat chased a small mouse.",
+    "A bright red kite flew over the quiet park.",
+]
+documents = list(nlp.pipe(texts))
+
+for doc in documents:
+    print([
+        (token.text, token.dep_, spacy.explain(token.dep_))
+        for token in doc
+    ])
+```
+
+Dependency labels describe each token's relation to another token in the
+sentence; they are not POS tags. The exact parse can vary with the text and
+trained model.
 
 ### Visualizing entities with displaCy
 
