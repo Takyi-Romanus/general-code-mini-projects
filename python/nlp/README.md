@@ -979,6 +979,22 @@ for sentence in (verb_sentence, noun_sentence):
 `spacy.explain()` returns explanations for spaCy tags, but not every string
 or domain-specific label necessarily has an explanation.
 
+To inspect POS tags for every token across multiple texts, process the texts
+with `nlp.pipe()` and iterate over each resulting `Doc`:
+
+```python
+texts = [
+    "The company hired a new engineer.",
+    "A small bird flew over the garden.",
+]
+documents = list(nlp.pipe(texts))
+
+for doc in documents:
+    for token in doc:
+        print("Text:", token.text, "| POS tag:", token.pos_)
+    print()
+```
+
 ### Named entity recognition
 
 NER finds named-entity spans in text and assigns an entity label. `doc.ents`
@@ -1005,6 +1021,24 @@ print([
     for entity in doc.ents
 ])
 print([(token.text, token.ent_type_) for token in doc])
+```
+
+For several documents, print each document's entities and inspect an entity
+label on a specific token. In this example, the second document's sixth token
+is `Alice`:
+
+```python
+texts = [
+    "Microsoft opened an office in Seattle.",
+    "In 2024, Google hired Alice in Paris.",
+]
+documents = list(nlp.pipe(texts))
+
+for doc in documents:
+    print([(entity.text, entity.label_) for entity in doc.ents])
+
+token = documents[1][5]
+print("Text:", token.text, "| Entity type:", token.ent_type_)
 ```
 
 Entity spans and character offsets belong to the original text. Entity labels
